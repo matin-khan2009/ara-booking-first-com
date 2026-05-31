@@ -1,0 +1,214 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum UserRole {
+  CUSTOMER
+  STYLIST
+  SALON_ADMIN
+  PLATFORM_ADMIN
+}
+
+enum AppointmentStatus {
+  CONFIRMED
+  PENDING_PAYMENT
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+  NOT_REQUIRED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String?  @unique
+  email     String?  @unique
+  password  String
+  role      UserRole @default(CUSTOMER)
+  avatar    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  salon        Salon?
+  stylist      Stylist?
+  appointments Appointment[]
+}
+
+model Salon {
+  id            String  @id @default(cuid())
+  name          String
+  slug          String  @unique
+  logo          String?
+  description   String?
+  address       String?
+  phone         String?
+  managerName   String?
+  isBarbershop  Boolean @default(false)
+  isApproved    Boolean @default(true)
+  rating        Float   @default(4.8)
+  reviewCount   Int     @default(0)
+  startingPrice Int?
+  ownerId       String  @unique
+  owner         User    @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  slotDuration  Int     @default(60)
+  prepayEnabled Boolean @default(false)
+  prepayAmount  Int?
+  prepayPercent Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  stylists     Stylist[]
+  services     Service[]
+  workingHours WorkingHours[]
+  appointments Appointment[]
+  posts           Post[]
+  stories         Story[]
+  portfolioItems  PortfolioItem[]
+}
+
+model Stylist {
+  id        String  @id @default(cuid())
+  userId    String  @unique
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  salonId   String?
+  salon     Salon?  @relation(fields: [salonId], references: [id], onDelete: SetNull)
+  specialty String?
+  bio       String?
+  isActive  Boolean @default(true)
+
+  services     StylistService[]
+  appointments Appointment[]
+  workingHours WorkingHours[]
+}
+
+model Service {
+  id          String  @id @default(cuid())
+  salonId     String
+  salon       Salon   @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  duration    Int     @default(60)
+  price       Int?
+  isActive    Boolean @default(true)
+
+  stylists     StylistService[]
+  appointments Appointment[]
+}
+
+model StylistService {
+  stylistId String
+  serviceId String
+  stylist   Stylist @relation(fields: [stylistId], references: [id], onDelete: Cascade)
+  service   Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@id([stylistId, serviceId])
+}
+
+model WorkingHours {
+  id         String   @id @default(cuid())
+  salonId    String?
+  salon      Salon?   @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  stylistId  String?
+  stylist    Stylist? @relation(fields: [stylistId], references: [id], onDelete: Cascade)
+  dayOfWeek  Int
+  startTime  String
+  endTime    String
+  isClosed   Boolean  @default(false)
+  breakStart String?
+  breakEnd   String?
+}
+
+model Appointment {
+  id            String            @id @default(cuid())
+  trackingCode  String            @unique
+  salonId       String
+  salon         Salon             @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  stylistId     String?
+  stylist       Stylist?          @relation(fields: [stylistId], references: [id], onDelete: SetNull)
+  serviceId     String
+  service       Service           @relation(fields: [serviceId], references: [id])
+  customerId    String?
+  customer      User?             @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerName  String
+  customerPhone String
+  date          String
+  time          String
+  status        AppointmentStatus @default(CONFIRMED)
+  paymentStatus PaymentStatus     @default(NOT_REQUIRED)
+  isRegular     Boolean           @default(false)
+  reminderDays  Int?
+  reminderNote  String?
+  cancelledBy   String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  payment Payment?
+}
+
+model Payment {
+  id            String      @id @default(cuid())
+  appointmentId String      @unique
+  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  amount        Int
+  status        String      @default("pending")
+  authority     String?     @unique
+  refId         String?
+  gateway       String      @default("zarinpal")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+}
+
+model Notification {
+  id            String    @id @default(cuid())
+  appointmentId String?
+  phone         String
+  message       String
+  type          String
+  status        String    @default("pending")
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+model PortfolioItem {
+  id        String   @id @default(cuid())
+  salonId   String
+  salon     Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  title     String?
+  imageUrl  String
+  type      String   @default("photo")
+  beforeUrl String?
+  afterUrl  String?
+  createdAt DateTime @default(now())
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  salonId   String
+  salon     Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  title     String?
+  content   String?
+  imageUrl  String?
+  createdAt DateTime @default(now())
+}
+
+model Story {
+  id        String   @id @default(cuid())
+  salonId   String
+  salon     Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  imageUrl  String
+  caption   String?
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
